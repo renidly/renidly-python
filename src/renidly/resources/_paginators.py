@@ -26,3 +26,12 @@ def page_paginator(env: Dict[str, Any], params: Dict[str, Any]) -> Page:
     page = int(params.get("page") or 1)
     nxt = {**params, "page": page + 1} if has_more else None
     return items, has_more, nxt, None
+
+
+def keyed_page_paginator(key: str):
+    """Page pagination where the items sit under ``data.<key>`` (e.g. workforce companies)."""
+
+    def paginate(env: Dict[str, Any], params: Dict[str, Any]) -> Page:
+        return page_paginator({**env, "data": (env.get("data") or {}).get(key) or []}, params)
+
+    return paginate

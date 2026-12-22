@@ -131,6 +131,15 @@ renidly.data.skills.search("python")
 
 # Job changes — trigger-based prospecting
 renidly.data.job_changes.search(event_type="joined", days_ago=30)
+
+# Workforce — monthly headcount, hires, departures and talent flows
+renidly.data.workforce.metrics(slug="openai")                       # growth, attrition, layoff ratio, …
+renidly.data.workforce.headcount(slug="stripe", by="department", from_="2024-01")
+renidly.data.workforce.talent_flows(slug="openai", direction="out")
+renidly.data.workforce.indexes(industry="Software Development")     # market benchmark, same shape as headcount
+renidly.data.workforce.rankings("layoffs", country="US")            # growing, shrinking, layoffs, magnets, hirers
+for c in renidly.data.workforce.companies(min_staff=200).auto_paging_iter():
+    print(c.id, c.slug)
 ```
 
 ### `live` — freshest snapshot on demand

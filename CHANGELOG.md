@@ -6,6 +6,21 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.6.0] — 2026-12-22
+
+### Added
+
+- `data.workforce` namespace for the Workforce API (sync and async):
+  `metrics`, `headcount`, `talent_flows`, `indexes`, `rankings`, and
+  `companies` (page-paginated). Organization methods take `id` (`org_…`) or
+  `slug`. Pass the `from` month as `from_` (it is a Python keyword).
+- `companies.employees` accepts `company_id`.
+
+### Changed
+
+- Error code `1022` (no workforce data) is treated as not found: single
+  lookups return `None` (or raise `NotFoundError` with `raise_on_not_found`).
+
 ## [0.5.0] — 2026-11-02
 
 ### Added

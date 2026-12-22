@@ -9,7 +9,7 @@ single model (or ``None`` when nothing resolved); ``search``/``employees``/
 """
 from __future__ import annotations
 
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Mapping, Optional
 
 from typing_extensions import Unpack
 
@@ -18,15 +18,31 @@ from .._models import RenidlyModel
 from .._pagination import AsyncRenidlyList, RenidlyList
 from ..types.params import (
     CompaniesEmployeesParams,
+    CompaniesHeadcountParams,
     CompaniesSearchParams,
+    CompaniesTalentFlowsParams,
     InstitutionsAlumniParams,
     JobChangesSearchParams,
     PeopleSearchParams,
+    WorkforceCompaniesParams,
+    WorkforceIndexesParams,
+    WorkforceRankingsParams,
 )
 from ._base import AsyncResource, SyncResource
-from ._paginators import cursor_paginator, page_paginator
+from ._paginators import cursor_paginator, keyed_page_paginator, page_paginator
 
 _SVC = "data"
+
+
+def _wf(params: Mapping[str, Any], **extra: Any) -> Dict[str, Any]:
+    """Workforce query params; ``from_`` (``from`` is a Python keyword) goes out as ``from``."""
+    p = {**params, **extra}
+    if "from_" in p:
+        p["from"] = p.pop("from_")
+    return p
+
+
+_wf_companies = keyed_page_paginator("companies")
 
 
 def _enrich_body(ids: Optional[List[str]], handles: Optional[List[str]], live: bool) -> Dict[str, Any]:
@@ -242,8 +258,98 @@ class JobChanges(SyncResource):
         return self._list(_SVC, "GET", "/job-changes/search", params=params, paginator=page_paginator, options=options)
 
 
+class Workforce(SyncResource):
+    """Workforce data: an organization's metrics, monthly headcount and talent flows,
+    plus market indexes, leaderboards and the list of covered organizations.
+
+    Organization methods take ``id`` (opaque ``org_``, preferred) or ``slug``. They
+    return ``None`` when we have no workforce data for that organization.
+    """
+
+    def metrics(self, id: Optional[str] = None, *, slug: Optional[str] = None, options=None) -> Optional[RenidlyModel]:
+        """Size, growth, attrition, layoff signal, retention, talent movement and staff profile.
+
+        Calls ``GET /api/data/v1/companies/workforce``. ``metrics`` omits values that
+        can't be computed reliably; 12-month figures cover ``period_12m``.
+
+        Example::
+
+            w = client.data.workforce.metrics(slug="openai")
+            if w: print(w.metrics.staff, w.metrics.growth_12m_pct)
+        """
+        return self._one(_SVC, "GET", "/companies/workforce", params={"id": id, "slug": slug}, options=options)
+
+    def headcount(self, id: Optional[str] = None, *, slug: Optional[str] = None, options=None,
+                  **params: Unpack[CompaniesHeadcountParams]) -> Optional[RenidlyModel]:
+        """Monthly headcount, hires and departures, in total or ``by`` department / seniority / country.
+
+        Calls ``GET /api/data/v1/companies/headcount``. Pass ``from_`` / ``to`` as
+        ``YYYY-MM`` (``from_`` is sent as ``from``). The four newest months are
+        marked ``preliminary``.
+
+        Example::
+
+            h = client.data.workforce.headcount(slug="stripe", by="department", from_="2024-01")
+            for g in h.groups: print(g.key, g.months[-1].headcount)
+        """
+        return self._one(_SVC, "GET", "/companies/headcount", params=_wf(params, id=id, slug=slug), options=options)
+
+    def talent_flows(self, id: Optional[str] = None, *, slug: Optional[str] = None, options=None,
+                     **params: Unpack[CompaniesTalentFlowsParams]) -> Optional[RenidlyModel]:
+        """Organizations people left for (``direction="out"``) or came from (``"in"``), most first.
+
+        Calls ``GET /api/data/v1/companies/talent-flows``. Filter by ``from_year``,
+        ``to_year``, ``department``, ``seniority``; ``limit`` up to 50.
+
+        Example::
+
+            f = client.data.workforce.talent_flows(slug="openai", direction="out")
+            for c in f.companies: print(c.name, c.people)
+        """
+        return self._one(_SVC, "GET", "/companies/talent-flows", params=_wf(params, id=id, slug=slug), options=options)
+
+    def indexes(self, *, options=None, **params: Unpack[WorkforceIndexesParams]) -> Optional[RenidlyModel]:
+        """Market-wide monthly headcount for the world, one ``country`` or one ``industry``.
+
+        Calls ``GET /api/data/v1/workforce/indexes``; same ``by``/``keys``/``from_``/``to``
+        as :meth:`headcount`. ``list="countries"`` or ``"industries"`` returns the valid
+        values instead (as ``.value``).
+
+        Example::
+
+            idx = client.data.workforce.indexes(industry="Software Development")
+        """
+        return self._one(_SVC, "GET", "/workforce/indexes", params=_wf(params), options=options)
+
+    def rankings(self, board: str, *, options=None, **params: Unpack[WorkforceRankingsParams]) -> Optional[RenidlyModel]:
+        """A monthly leaderboard: ``growing``, ``shrinking``, ``layoffs``, ``magnets`` or ``hirers``.
+
+        Calls ``GET /api/data/v1/workforce/rankings``. Worldwide, or one headquarters
+        ``country``; ``limit`` up to 50.
+
+        Example::
+
+            for c in client.data.workforce.rankings("layoffs", country="US").companies:
+                print(c.rank, c.name, c.value)
+        """
+        return self._one(_SVC, "GET", "/workforce/rankings", params={**params, "board": board}, options=options)
+
+    def companies(self, *, options=None, **params: Unpack[WorkforceCompaniesParams]) -> RenidlyList[RenidlyModel]:
+        """Every organization with workforce data (``id``, ``name``, ``slug``); page-paginated.
+
+        Calls ``GET /api/data/v1/workforce/companies``. ``min_staff`` (default 50),
+        ``limit`` up to 10000 per page.
+
+        Example::
+
+            for c in client.data.workforce.companies(min_staff=200).auto_paging_iter():
+                print(c.id, c.slug)
+        """
+        return self._list(_SVC, "GET", "/workforce/companies", params=params, paginator=_wf_companies, options=options)
+
+
 class Data:
-    """The Data-API namespace: ``people``, ``companies``, ``institutions``, ``skills``, ``job_changes``."""
+    """The Data-API namespace: ``people``, ``companies``, ``institutions``, ``skills``, ``job_changes``, ``workforce``."""
 
     def __init__(self, client: Any) -> None:
         self.people = People(client)
@@ -251,6 +357,7 @@ class Data:
         self.institutions = Institutions(client)
         self.skills = Skills(client)
         self.job_changes = JobChanges(client)
+        self.workforce = Workforce(client)
 
 
 # ─────────────────────────── async ───────────────────────────
@@ -341,6 +448,34 @@ class AsyncJobChanges(AsyncResource):
         return await self._list(_SVC, "GET", "/job-changes/search", params=params, paginator=page_paginator, options=options)
 
 
+class AsyncWorkforce(AsyncResource):
+    """Async :class:`Workforce`."""
+
+    async def metrics(self, id=None, *, slug=None, options=None) -> Optional[RenidlyModel]:
+        """Workforce metrics. See :meth:`Workforce.metrics`."""
+        return await self._one(_SVC, "GET", "/companies/workforce", params={"id": id, "slug": slug}, options=options)
+
+    async def headcount(self, id=None, *, slug=None, options=None, **params: Unpack[CompaniesHeadcountParams]) -> Optional[RenidlyModel]:
+        """Monthly headcount. See :meth:`Workforce.headcount`."""
+        return await self._one(_SVC, "GET", "/companies/headcount", params=_wf(params, id=id, slug=slug), options=options)
+
+    async def talent_flows(self, id=None, *, slug=None, options=None, **params: Unpack[CompaniesTalentFlowsParams]) -> Optional[RenidlyModel]:
+        """Talent flows. See :meth:`Workforce.talent_flows`."""
+        return await self._one(_SVC, "GET", "/companies/talent-flows", params=_wf(params, id=id, slug=slug), options=options)
+
+    async def indexes(self, *, options=None, **params: Unpack[WorkforceIndexesParams]) -> Optional[RenidlyModel]:
+        """Market indexes. See :meth:`Workforce.indexes`."""
+        return await self._one(_SVC, "GET", "/workforce/indexes", params=_wf(params), options=options)
+
+    async def rankings(self, board, *, options=None, **params: Unpack[WorkforceRankingsParams]) -> Optional[RenidlyModel]:
+        """Leaderboards. See :meth:`Workforce.rankings`."""
+        return await self._one(_SVC, "GET", "/workforce/rankings", params={**params, "board": board}, options=options)
+
+    async def companies(self, *, options=None, **params: Unpack[WorkforceCompaniesParams]) -> AsyncRenidlyList[RenidlyModel]:
+        """Covered organizations. See :meth:`Workforce.companies`."""
+        return await self._list(_SVC, "GET", "/workforce/companies", params=params, paginator=_wf_companies, options=options)
+
+
 class AsyncData:
     """Async Data-API namespace. Mirrors :class:`Data`."""
 
@@ -350,3 +485,4 @@ class AsyncData:
         self.institutions = AsyncInstitutions(client)
         self.skills = AsyncSkills(client)
         self.job_changes = AsyncJobChanges(client)
+        self.workforce = AsyncWorkforce(client)

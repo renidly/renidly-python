@@ -214,3 +214,51 @@ async def test_live_enrich_bulk_joins_ids():
     assert r.notFound == ["ACoAA2"]
     await AsyncRenidly("k").live.organizations.enrich_bulk(["1441", "1035"])
     assert orgs.calls.last.request.url.params["ids"] == "1441,1035"
+
+
+@respx.mock
+def test_workforce_headcount_maps_from_and_drops_none():
+    route = respx.get(url__regex=r".*/api/data/v1/companies/headcount.*").mock(
+        return_value=httpx.Response(200, json=ok({"id": "org_1", "by": "department",
+                                                  "groups": [{"key": "engineering", "months": [{"month": "2024-01", "headcount": 5}]}]}))
+    )
+    h = Renidly("k").data.workforce.headcount(slug="stripe", by="department", from_="2024-01")
+    q = dict(route.calls.last.request.url.params)
+    assert q == {"slug": "stripe", "by": "department", "from": "2024-01"}
+    assert h.groups[0].months[0].headcount == 5
+
+
+@respx.mock
+def test_workforce_no_data_returns_none():
+    respx.get(url__regex=r".*/companies/workforce.*").mock(
+        return_value=httpx.Response(200, json=fail(200, "No workforce data available", "1022"))
+    )
+    assert Renidly("k").data.workforce.metrics("org_1") is None
+
+
+@respx.mock
+def test_workforce_rankings_and_companies_paging():
+    respx.get(url__regex=r".*/workforce/rankings.*").mock(
+        return_value=httpx.Response(200, json=ok({"board": "layoffs", "companies": [{"rank": 1, "name": "X"}]}))
+    )
+    assert Renidly("k").data.workforce.rankings("layoffs", country="US").companies[0].rank == 1
+    route = respx.get(url__regex=r".*/workforce/companies.*")
+    route.side_effect = [
+        httpx.Response(200, json=ok({"total": 3, "companies": [{"id": "org_a"}, {"id": "org_b"}]},
+                                    pagination={"page": 1, "limit": 2, "has_more": True})),
+        httpx.Response(200, json=ok({"total": 3, "companies": [{"id": "org_c"}]},
+                                    pagination={"page": 2, "limit": 2, "has_more": False})),
+    ]
+    ids = [c.id for c in Renidly("k").data.workforce.companies(min_staff=200, limit=2).auto_paging_iter()]
+    assert ids == ["org_a", "org_b", "org_c"]
+    assert route.calls.last.request.url.params["page"] == "2"
+
+
+@pytest.mark.asyncio
+@respx.mock
+async def test_async_workforce_talent_flows():
+    respx.get(url__regex=r".*/companies/talent-flows.*").mock(
+        return_value=httpx.Response(200, json=ok({"direction": "out", "companies": [{"name": "Meta", "people": 32}]}))
+    )
+    f = await AsyncRenidly("k").data.workforce.talent_flows(slug="openai", direction="out")
+    assert f.companies[0].people == 32

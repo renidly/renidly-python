@@ -40,6 +40,7 @@ class CompaniesCompanyParams(TypedDict, total=False):
     slug: str
 
 class CompaniesEmployeesParams(TypedDict, total=False):
+    company_id: str
     current_only: bool
     title: str
     geo_country_code: str
@@ -49,6 +50,12 @@ class CompaniesEmployeesParams(TypedDict, total=False):
     sort: str
     cursor: str
     limit: int
+
+class CompaniesHeadcountParams(TypedDict, total=False):
+    by: str
+    keys: str
+    from_: str
+    to: str
 
 class CompaniesSearchParams(TypedDict, total=False):
     name: str
@@ -64,6 +71,18 @@ class CompaniesSearchParams(TypedDict, total=False):
     founded: int
     cursor: str
     limit: int
+
+class CompaniesTalentFlowsParams(TypedDict, total=False):
+    direction: str
+    from_year: int
+    to_year: int
+    department: str
+    seniority: str
+    limit: int
+
+class CompaniesWorkforceParams(TypedDict, total=False):
+    id: str
+    slug: str
 
 class DiscoverOpportunitiesParams(TypedDict, total=False):
     keyword: str
@@ -298,4 +317,22 @@ class VerifyBatchParams(TypedDict, total=False):
 class VerifyParams(TypedDict, total=False):
     email: str
 
-__all__ = ["ActivityDetailsParams", "ActivityFeedParams", "ActivityReactionsParams", "ActivityRepliesByAuthorParams", "ActivityRepliesParams", "CompaniesBatchEnrichParams", "CompaniesCompanyParams", "CompaniesEmployeesParams", "CompaniesSearchParams", "DiscoverOpportunitiesParams", "DiscoverOrganizationsParams", "DiscoverPeopleParams", "FindBatchParams", "FindLinkedinParams", "FindParams", "InstitutionsAlumniParams", "InstitutionsInstitutionParams", "InstitutionsSearchParams", "JobChangesSearchParams", "OpportunityByPersonParams", "OpportunityDetailsParams", "OpportunityHiringTeamParams", "OpportunityRelatedViewsParams", "OpportunitySimilarParams", "OrganizationActivitiesParams", "OrganizationAffiliatedParams", "OrganizationEnrichBulkParams", "OrganizationEnrichParams", "OrganizationHeadcountParams", "OrganizationOpportunitiesParams", "OrganizationResolveSlugParams", "OrganizationSimilarParams", "PeopleBatchEnrichParams", "PeopleProfileParams", "PeopleSearchParams", "PersonEmploymentHistoryParams", "PersonEndorsementsParams", "PersonEnrichBulkParams", "PersonEnrichParams", "PersonInterestsParams", "PersonLookalikesParams", "PersonResolveHandleParams", "ProspectsParams", "ReverseParams", "SkillsSearchParams", "SkillsSkillParams", "VerifyBatchParams", "VerifyParams"]
+class WorkforceCompaniesParams(TypedDict, total=False):
+    min_staff: int
+    page: int
+    limit: int
+
+class WorkforceIndexesParams(TypedDict, total=False):
+    country: str
+    industry: str
+    list: str
+    by: str
+    keys: str
+    from_: str
+    to: str
+
+class WorkforceRankingsParams(TypedDict, total=False):
+    country: str
+    limit: int
+
+__all__ = ["ActivityDetailsParams", "ActivityFeedParams", "ActivityReactionsParams", "ActivityRepliesByAuthorParams", "ActivityRepliesParams", "CompaniesBatchEnrichParams", "CompaniesCompanyParams", "CompaniesEmployeesParams", "CompaniesHeadcountParams", "CompaniesSearchParams", "CompaniesTalentFlowsParams", "CompaniesWorkforceParams", "DiscoverOpportunitiesParams", "DiscoverOrganizationsParams", "DiscoverPeopleParams", "FindBatchParams", "FindLinkedinParams", "FindParams", "InstitutionsAlumniParams", "InstitutionsInstitutionParams", "InstitutionsSearchParams", "JobChangesSearchParams", "OpportunityByPersonParams", "OpportunityDetailsParams", "OpportunityHiringTeamParams", "OpportunityRelatedViewsParams", "OpportunitySimilarParams", "OrganizationActivitiesParams", "OrganizationAffiliatedParams", "OrganizationEnrichBulkParams", "OrganizationEnrichParams", "OrganizationHeadcountParams", "OrganizationOpportunitiesParams", "OrganizationResolveSlugParams", "OrganizationSimilarParams", "PeopleBatchEnrichParams", "PeopleProfileParams", "PeopleSearchParams", "PersonEmploymentHistoryParams", "PersonEndorsementsParams", "PersonEnrichBulkParams", "PersonEnrichParams", "PersonInterestsParams", "PersonLookalikesParams", "PersonResolveHandleParams", "ProspectsParams", "ReverseParams", "SkillsSearchParams", "SkillsSkillParams", "VerifyBatchParams", "VerifyParams", "WorkforceCompaniesParams", "WorkforceIndexesParams", "WorkforceRankingsParams"]

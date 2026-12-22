@@ -32,7 +32,7 @@ from ._models import ResponseMeta
 from ._version import __version__
 
 # Single-record "resolved but empty" codes come back as HTTP 200 + success:false.
-_NOT_FOUND_CODES = {"1010", "1020", "1030", "1040", "1090"}
+_NOT_FOUND_CODES = {"1010", "1020", "1022", "1030", "1040", "1090"}
 _USER_AGENT = f"renidly-python/{__version__}"
 
 
